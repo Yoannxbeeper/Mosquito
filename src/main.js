@@ -55,30 +55,73 @@ function draw(){
  }
 }
 ui.onpointerdown=e=>{
- let x=e.clientX,y=e.clientY;
- for(let [a,b,W,H,f] of buttons)if(x>=a&&x<=a+W&&y>=b&&y<=b+H){f();return}
- if(mode==='play'){ui.setPointerCapture?.(e.pointerId);dragId=e.pointerId;pointer=[x,y]}
+ const x=e.clientX,y=e.clientY;
+ for(const [a,b,W,H,f] of buttons){
+  if(x<a||x>a+W||y<b||y>b+H)continue;
+  const before=mode;f();
+  if(mode!==before)buttons=[];
+  return
+ }
+ if(mode==='play'&&dragId===null){
+  ui.setPointerCapture?.(e.pointerId);
+  dragId=e.pointerId;pointer=[x,y]
+ }
 };
-ui.onpointermove=e=>{hoverX=e.clientX;hoverY=e.clientY;if(mode==='play'&&(e.pointerType==='mouse'||(e.buttons&&dragId===e.pointerId)))pointer=[e.clientX,e.clientY]};
+ui.onpointermove=e=>{
+ hoverX=e.clientX;hoverY=e.clientY;
+ if(mode==='play'&&(dragId===e.pointerId||dragId===null&&e.pointerType==='mouse'))
+  pointer=[e.clientX,e.clientY]
+};
+ui.onpointerup=ui.onpointercancel=ui.onlostpointercapture=e=>{
+ if(dragId===e.pointerId){
+  dragId=null;
+  if(e.type==='pointercancel')pointer=null
+ }
+};
+// Les lettres sont celles du clavier de l'utilisateur, y compris sur AZERTY.
+function controlKey(e){
+ return /^[a-z]$/i.test(e.key)?'Key'+e.key.toUpperCase():e.code
+}
 window.onkeydown=e=>{
- keys[e.code]=true;if(e.repeat)return;
- if(e.code==='Escape'||e.code==='KeyP')(mode==='help'||mode==='skins'||mode==='setup')?back():pause();
- if(e.code==='ShiftLeft'||e.code==='ShiftRight')brace();
- if(e.code==='Space'){e.preventDefault();dash()}
- if(e.code==='Enter'&&mode!=='play'&&mode!=='fall')mode==='pause'?pause():mode==='menu'||mode==='help'?setup():mode==='skins'?back():begin()
- if(e.code==='KeyM')toggle()
+ if(e.metaKey||e.ctrlKey||e.altKey||document.hidden)return;
+ const key=controlKey(e);
+ if(mode==='play'&&(key.startsWith('Arrow')||key==='Space'))e.preventDefault?.();
+ if(e.repeat)return;
+ if(mode==='play')keys[key]=true;
+ if(key==='Escape'||key==='KeyP'){
+  if(['help','skins','setup'].includes(mode))back();else pause()
+ }
+ if(key==='ShiftLeft'||key==='ShiftRight')brace();
+ if(key==='Space')dash();
+ if(key==='Enter'){
+  if(mode==='pause')pause();
+  else if(mode==='menu'||mode==='help')setup();
+  else if(mode==='skins')back();
+  else if(['setup','lost','win'].includes(mode))begin()
+ }
+ if(key==='KeyM')toggle()
 };
-window.onkeyup=e=>keys[e.code]=false;
+window.onkeyup=e=>{delete keys[controlKey(e)]};
 window.onblur=()=>{if(mode==='play')pause()};
-document.onvisibilitychange=()=>{if(document.hidden&&mode==='play')pause()};
-let prev=0;
+document.onvisibilitychange=()=>{
+ if(document.hidden&&mode==='play')pause();
+ prev=null;syncAudio()
+};
+let prev=null;
 if(document.fonts)for(let family of ['BuzzTitle','BuzzUI'])document.fonts.load('700 32px '+family).catch(()=>{});
+function advanceFrame(dt){
+ if(mode==='fall'){
+  fall-=dt;py-=dt*(.82-fall)*5;
+  if(fall<=0)finish(false)
+ }else if(mode==='play'){
+  while(dt>1e-9&&mode==='play'){
+   const step=min(dt,1/90);
+   t+=step*(frenzy>0?.63:1);update(step);dt-=step
+  }
+ }else if(['menu','skins','setup'].includes(mode))t+=dt
+}
 function loop(now){
- let dt=clamp((now-prev)*.001,0,.12);prev=now;
- if(mode==='play'||mode==='menu'||mode==='skins'||mode==='setup')t+=dt*(mode==='play'&&frenzy>0?.63:1);
- if(mode==='fall'){fall-=dt;py-=dt*(.82-fall)*5;if(fall<=0)finish(false)}
- if(mode==='play'){while(dt>0&&mode==='play'){let step=min(dt,1/90);update(step);dt-=step}}
- mixSound()
- draw();requestAnimationFrame(loop)
+ const dt=prev===null?0:clamp((now-prev)*.001,0,.35);prev=now;
+ advanceFrame(dt);mixSound();draw();requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop)

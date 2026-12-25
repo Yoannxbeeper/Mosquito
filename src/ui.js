@@ -43,12 +43,13 @@ function btn(x,y,a,b,str,fn,primary=false,symbol=''){
  if(str)label(str,x+(symbol?a*.07:0),y+b*.024,b*(primary?.48:.39),fg,'center',0,true)
 }
 function toggle(){
- sound=!sound;activate();if(master)master.gain.value=sound?1:0;
+ sound=!sound;if(sound)activate();syncAudio();
  try{localStorage.setItem('mosquitoAudio',sound?'on':'off')}catch{}
  if(sound)tone(340,710)
 }
 function back(){
- mode='menu';wind=bruise=cover=talk=frenzy=panic=0;broken=false;eventId=-1;strike=cloud=null;phase=ouch=fx=fy=flash=0;keys={};
+ if(style===2&&['lost','pause','play','fall'].includes(mode))human=startingHuman;
+ clearInput();mode='menu';syncAudio();wind=bruise=cover=talk=frenzy=panic=0;broken=false;eventId=-1;strike=cloud=null;phase=ouch=fx=fy=flash=0;
 }
 function smallSound(u){
  btn(w-49*u,45*u,51*u,49*u,'',toggle,false,'sound')

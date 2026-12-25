@@ -46,6 +46,12 @@ for(let j=0;j<7;j++){
 }
 console.log('V3 • contrôles logiques réussis')
 `)
+run(fs.readFileSync(__dirname+'/regressions.js','utf8')+`
+
+const result=regressions();
+console.log(result.count,'contrôles de régression');
+assert.deepEqual(result.failures,[]);
+`)
 if(process.argv.includes('--balance'))run(`
 for(let lag of [.34,.49,.6,.72]){
  let ends=[0,0,0,0,0,0],hitsTaken=[0,0,0,0,0],runs=35;

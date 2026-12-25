@@ -9,7 +9,14 @@ let mode='menu',phase=0,fx=0,fy=0,ouch=0,px=0,py=0,pz=3,vx=0,vy=0,tx=0,ty=0,
  score=0,life=3,elapsed=0,bites=0,combo=0,charge=0,strike=null,cool=0,inv=0,flash=0,wind=0,timer=0,
  best=0,msg='',notice=0,keys={},pointer=null,trail=[],bits=[],events=0,
  levelTime=0,hits=0,cloud=null,second=false,reason='',perfect=0,peak=0,lastHit=-10,unhurt=0,banner=0,wonBest=false,phaseHits=0,dragId=null;
-try{best=+localStorage.getItem('mosquitoNightRecord')||0;sound=localStorage.getItem('mosquitoAudio')!=='off'}catch{}
+function savedInt(name){
+ try{
+  const n=Number(localStorage.getItem(name));
+  return Number.isSafeInteger(n)&&n>=0?n:0
+ }catch{return 0}
+}
+best=savedInt('mosquitoNightRecord');
+try{sound=localStorage.getItem('mosquitoAudio')!=='off'}catch{}
 const cast=[
  ['Le salarié','Claques et double riposte',0x5157b3,0xffaa76],
  ['Le gamer','Réflexes rapides et casque RGB',0x7041db,0xbf714d],
@@ -35,9 +42,16 @@ const surprises=[
 let style=0,human=0,wave=0,chain=0,frenzy=0,locks=[],focus=-1,brake=0,windSoon=0,rotor=0,
  eventId=-1,eventTime=0,nextEvent=0,bag=[],reaction='',talk=0,bruise=0,sideHit=1,broken=false,panic=0,cover=0,
  record=0,medals=0,fall=0,hitStop=0;
-try{medals=+localStorage.getItem('nightCrowns')||0}catch{}
+let startingHuman=0;
+const sessionRecords=new Map();
+medals=savedInt('nightCrowns')&127;
 function keyForRecord(){return style===2?'night3-endless':'night3-'+style+'-'+human}
-function readRecord(){try{record=+localStorage.getItem(keyForRecord())||0}catch{record=0}}
+function readRecord(){
+ const key=keyForRecord();
+ record=max(sessionRecords.get(key)||0,savedInt(key));
+ best=max(best,record,savedInt('mosquitoNightRecord'));
+ medals|=savedInt('nightCrowns')&127
+}
 function stageSeconds(){return style===1?12:style===2?25:levels[phase].time}
 function point(i){
  const z=zones[i],s=(Math.floor(wave/2)%2?-1:1);
@@ -56,18 +70,29 @@ function enterLevel(n){
  eventId=-1;eventTime=cover=0;nextEvent=style===1?(n===1||n===3?4:99):style===2?10:9+Math.random()*6;
  tone(310+phase*50,720+phase*80,.31,.07)
 }
+function clearInput(){
+ keys={};pointer=null;dragId=null;buttons=[]
+}
 function begin(){
- activate();readRecord();mode='play';bites=elapsed=score=combo=inv=flash=ouch=perfect=peak=unhurt=fx=fy=0;
+ if(style===2&&mode==='lost')human=startingHuman;
+ startingHuman=human;
+ clearInput();prev=null;activate();readRecord();mode='play';syncAudio();
+ bites=elapsed=score=combo=inv=flash=ouch=perfect=peak=unhurt=fx=fy=0;
  chain=brake=frenzy=talk=bruise=panic=fall=hitStop=cool=0;broken=false;
- px=tx=0;py=ty=1.49;vx=vy=0;pz=3;life=4;pointer=null;keys={};bits=[];trail=[];reason='';lastHit=-10;wonBest=false;unlock='';bag=[];enterLevel(0)
+ px=tx=0;py=ty=1.49;vx=vy=0;pz=3;life=4;bits=[];trail=[];reason='';lastHit=-10;wonBest=false;unlock='';bag=[];enterLevel(0)
 }
 function pause(){
- if(mode==='pause'){mode='play';activate()}
- else if(mode==='play'){mode='pause';keys={};pointer=null;mixSound()}
+ if(mode!=='pause'&&mode!=='play')return;
+ clearInput();prev=null;
+ mode=mode==='play'?'pause':'play';
+ if(mode==='play')activate();
+ syncAudio();mixSound()
 }
 function finish(ok){
+ clearInput();readRecord();
  mode=ok?'win':'lost';unlock=skins.filter(k=>best<k[5]&&score>=k[5]).map(k=>k[0]).pop()||'';
  wonBest=score>record;record=max(record,score);best=max(score,best);
+ sessionRecords.set(keyForRecord(),record);
  if(ok&&style===0)medals|=1<<human;
  try{localStorage.setItem('mosquitoNightRecord',best);localStorage.setItem(keyForRecord(),record);localStorage.setItem('nightCrowns',medals)}catch{}
  tone(ok?330:180,ok?1300:38,.72,.12,'triangle')
@@ -77,6 +102,7 @@ function shout(m){reaction=m;talk=1.55}
 function burst(x,y,col){
  for(let i=0;i<17;i++){let a=i*2.4;bits.push([x,y,cos(a)*(1+i%4),sin(a)*(1+i%4),.62,col])}
 }
+const limitX=x=>clamp(x,-2.63,2.63),limitY=y=>clamp(y,-1.46,2.01);
 function dash(){
  if(cool>0||mode!=='play')return;
  cool=2.12;inv=.25;
@@ -84,7 +110,13 @@ function dash(){
  if(strike?.sweep){x=0;y=strike.y>0?-1:1}
  else if(hypot(x,y)<.42){x=px>0?-1:1;y=py>0?-.38:.38}
  if(strike&&!strike.hit&&inDanger(strike))strike.dodge=strike.wait;
- let l=hypot(x,y);vx=18*x/l;vy=18*y/l;tx=px+1.57*x/l;ty=py+1.57*y/l;
+ const l=hypot(x,y);x/=l;y/=l;
+ // Rebond vers le terrain si la direction choisie bute immédiatement sur un bord.
+ if(hypot(limitX(px+1.57*x)-px,limitY(py+1.57*y)-py)<1.25){
+  if(limitX(px+1.57*x)!==px+1.57*x)x=-x;
+  if(limitY(py+1.57*y)!==py+1.57*y)y=-y
+ }
+ vx=18*x;vy=18*y;tx=limitX(px+1.57*x);ty=limitY(py+1.57*y);
  pointer=null;charge=0;foley(3,px,.26)
 }
 function brace(){
@@ -97,8 +129,9 @@ function danger(){
  if(second)kind=0;
  const pressure=min(.135,max(0,wave-4)*.018);
  let duration=max(.685,L.warn-pressure-(human===1?.075:0)-(eventId===4?.055:0))+(kind===1?.22:0)+(kind===2?.13:0);
- let sweep=kind===2&&events%6===2;
- let decoy=eventId===2;
+ const decoy=eventId===2;
+ // Une attaque détournée vise un insecte et ne balaie pas toute la pièce.
+ const sweep=!decoy&&kind===2&&events%6===2;
  strike={kind,x:decoy?(px>0?-1.9:1.9):px,y:decoy?1.23:py,r:sweep?.47:kind===1?.98:L.r+(human===3&&kind===0?.14:0),wait:duration,duration,sweep,decoy,
  follow:!second&&kind===0&&(human===2?events%3!==2:phase>0&&(phase===1?events%3===0:events%4===1))};
  strike.inside=inDanger(strike);second=false;events++;if(human!==4)tone(kind===2?640:275,130,.2,.065,'triangle')
@@ -108,7 +141,7 @@ function hurt(cause){
  if(unhurt>0||inv>0)return;
  life--;combo=charge=chain=0;phaseHits++;flash=.37;unhurt=1.68;reason=cause;
  burst(px,py,'#ff3a57');say(cause+'  −1');tone(145,40,.31,.1,'triangle');
- if(!life){mode='fall';fall=.82}
+ if(!life){clearInput();mode='fall';fall=.82}
 }
 function impact(a){
  a.hit=true;foley(a.kind,a.x,.45);
@@ -134,7 +167,7 @@ function impact(a){
 function weather(dt){
  eventTime-=dt;
  if(eventTime<=0&&eventId>=0)eventId=-1;
- if(levelTime>=nextEvent&&!strike&&!second){
+ if(levelTime>=nextEvent&&stageSeconds()-levelTime>1&&!strike&&!second){
   if(!bag.length)bag=[0,1,2,3,4];
   eventId=bag.splice(Math.floor(Math.random()*bag.length),1)[0];
   eventTime=min(surprises[eventId][2],stageSeconds()-levelTime-.1);nextEvent=999;
@@ -163,12 +196,12 @@ function update(dt){
  let [u,v]=pointer;pointer=null;
  tx=CX+(u-w/2)*(CZ-1.58)/F;ty=CY-(v-h/2)*(CZ-1.58)/F;
  }
- tx=clamp(tx,-2.65,2.69);ty=clamp(ty,-1.44,2.08);
+ tx=limitX(tx);ty=limitY(ty);
  if(inv<.16){
  const drag=brake>1.85?.1:1,push=wind*drag;
  let speed=1-Math.exp(-dt*19);
  vx=mix(vx,clamp((tx-px)*11,-7.8,9.3)-push*7.55,speed);vy=mix(vy,clamp((ty-py)*11,-7,7)+push*1.24*sin(t*5),speed)}
- px=clamp(px+vx*dt,-2.63,2.63);py=clamp(py+vy*dt,-1.46,2.01);
+ px=limitX(px+vx*dt);py=limitY(py+vy*dt);
  let pull=keys.KeyS&&inv<=0,dive=keys.KeyZ;
  let nearest=-1,dist=1;
  for(let i=0;i<zones.length;i++){
@@ -213,7 +246,8 @@ function update(dt){
  if(!phaseHits)score+=1000;
  if(style!==2&&phase===4){elapsed=style===1?60:180;score+=life*500;finish(true);return}
  if(style===0&&hits>=L.goal+3&&life<4)life++;
- enterLevel(wave+1)
+ const remainder=max(0,levelTime-stageSeconds());
+ enterLevel(wave+1);levelTime=remainder
  }
 }
 const skins=[
