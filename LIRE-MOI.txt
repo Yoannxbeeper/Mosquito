@@ -1,0 +1,5 @@
+﻿1. Extrais tous les fichiers de ce ZIP.
+2. Double-clique sur index.html pour jouer dans Chrome ou Edge.
+3. Pour modifier le jeu, ouvre le dossier extrait dans Codex.
+
+Cette édition légère contient le jeu et ses sources sans historique Git.
