@@ -2,8 +2,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const src=fs.readFileSync(__dirname+'/../index.html','utf8').split('<script>')[1].split('</script>')[0];
 new vm.Script(src);
-const stub=new Proxy({}, {get:()=>()=>true});
-const window={}, document={getElementById:()=>({getContext:()=>stub})};
+const stub=new Proxy({}, {get:(_,name)=>name==='getExtension'?()=>null:()=>true});
+const window={}, document={getElementById:()=>({getContext:()=>stub,addEventListener(){}})};
 function run(code){
  let seed=403;
  let deterministic=Object.create(Math);

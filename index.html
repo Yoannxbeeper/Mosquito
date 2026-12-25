@@ -198,21 +198,68 @@ if(!g){document.body.innerText="Active WebGL et l’accélération graphique dan
 const {cos,sin,hypot,PI,min,max,abs,atan2}=Math,clamp=(x,a=0,b=1)=>max(a,min(x,b)),mix=(a,b,t)=>a+(b-a)*t;
 let w,h,F,CX,CY,CZ,t=0,S,ratio;
 function resize(){
- w=innerWidth;h=innerHeight;ratio=min(devicePixelRatio||1,1.8,1750/max(w,h));S=min(w/1200,h/700);
- for(let a of [ui,stage]){a.width=w*ratio;a.height=h*ratio}
- c.setTransform(ratio,0,0,ratio,0,0);g.viewport(0,0,stage.width,stage.height)
+ w=max(1,innerWidth);h=max(1,innerHeight);ratio=min(devicePixelRatio||1,1.8,1750/max(w,h));S=min(w/1200,h/700);
+ ui.width=Math.round(w*ratio);ui.height=Math.round(h*ratio);resizeStage();
+ c.setTransform(ratio,0,0,ratio,0,0)
 }
-window.onresize=resize;resize();
+window.onresize=resize;
+// Une géométrie indexée par forme. Chaque instance porte sa transformation et sa couleur.
+const stride=13,meshes=[],verts=[],indices=[];
+function mesh(build){
+ const start=indices.length;build();
+ meshes.push({offset:start*2,count:indices.length-start,data:new Float32Array(256*stride),used:0})
+}
+for(const n of [24,10])mesh(()=>{
+ const first=verts.length/6;
+ for(let i=0;i<=n/2;i++)for(let j=0;j<n;j++){
+  const a=j*2*PI/n,b=i*2*PI/n-PI/2,p=[cos(a)*cos(b),sin(b),sin(a)*cos(b)];
+  verts.push(...p,...p);
+  if(i===n/2)continue;
+  const l=first+i*n+j,r=first+i*n+(j+1)%n;
+  if(i)indices.push(l,l+n,r);
+  if(i<n/2-1)indices.push(l+n,r+n,r)
+ }
+});
+mesh(()=>{
+ for(let j=0;j<3;j++)for(let d of [-1,1]){
+  const start=verts.length/6;
+  for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+   let p=[0,0,0],n=[0,0,0];n[j]=p[j]=d;p[(j+1)%3]=a;p[(j+2)%3]=b;verts.push(...p,...n)
+  }
+  const a=start+(d>0?1:3),b=start+(d>0?3:1);
+  indices.push(start,a,start+2,start,start+2,b)
+ }
+});
+const U={},attributes=['center','scale','rot','surface'];
+let instancing,locations,graphicsLost=false,renderScale=1,samples=0,frameTime=0;
+function resizeStage(){
+ stage.width=max(1,Math.round(w*ratio*renderScale));
+ stage.height=max(1,Math.round(h*ratio*renderScale));
+ g.viewport(0,0,stage.width,stage.height)
+}
+function adaptResolution(dt){
+ if(dt<=0||document.hidden)return;
+ frameTime+=dt;samples++;
+ if(samples<16)return;
+ // Réduire uniquement la surface 3D. L'interface garde sa résolution native.
+ const avg=frameTime/samples;
+ const next=avg>.04?max(.55,renderScale-.15):avg<.019?min(1,renderScale+.05):renderScale;
+ frameTime=samples=0;
+ if(next!==renderScale){renderScale=next;resizeStage()}
+}
+function initGraphics(){
 let program=g.createProgram();
 function shader(type,src){
  const s=g.createShader(type);g.shaderSource(s,src);g.compileShader(s);if(!g.getShaderParameter(s,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(s));g.attachShader(program,s)
 }
 shader(g.VERTEX_SHADER,`
 attribute vec3 pos,norm;
-uniform mediump vec3 camera;uniform vec3 center,scale,rot;
+uniform mediump vec3 camera;attribute vec3 center,scale,rot;attribute vec4 surface;
+varying mediump vec4 material;
 uniform vec2 lens,offset;
 varying vec3 N,P;
 void main(){
+material=surface;
 vec3 a=cos(rot),b=sin(rot);
 mat3 R=mat3(a.z,b.z,0.,-b.z,a.z,0.,0.,0.,1.)*mat3(a.y,0.,-b.y,0.,1.,0.,b.y,0.,a.y)*mat3(1.,0.,0.,0.,a.x,b.x,0.,-b.x,a.x);
 P=center+R*(pos*scale);
@@ -223,48 +270,89 @@ gl_Position=vec4(q.xy*lens-q.z*offset,-q.z*1.004-.2,-q.z);
 shader(g.FRAGMENT_SHADER,`
 precision mediump float;
 varying vec3 N,P;
-uniform vec3 color,camera;
-uniform float glow,dawn;
+uniform vec3 camera;
+uniform float dawn;
+varying mediump vec4 material;
 void main(){
 vec3 n=normalize(N),v=normalize(camera-P);
 float k=max(dot(n,normalize(vec3(-.65,.83,.56))),0.);
 float m=max(dot(n,normalize(vec3(.88,.52,-.32))),0.);
 float rim=pow(1.-clamp(dot(n,v),0.,1.),3.);
 float spec=pow(max(dot(n,normalize(v+vec3(-.6,.9,.65))),0.),26.);
-vec3 rgb=color*(vec3(.58,.53,.74)+k*vec3(.64,.59,.46)+m*vec3(.22,.41,.58))+vec3(.09,.23,.44)*rim+spec*.15;
+vec3 rgb=material.rgb*(vec3(.58,.53,.74)+k*vec3(.64,.59,.46)+m*vec3(.22,.41,.58))+vec3(.09,.23,.44)*rim+spec*.15;
 rgb*=1.-.29*smoothstep(2.,5.,-P.z);
 rgb*=vec3(.88,.91,1.);
 rgb+=vec3(.06,.10,.21)*max(0.,n.y)*max(0.,n.x);
 rgb*=1.-.29*smoothstep(1.6,3.,-P.y);
 rgb+=vec3(.13,.05,.02)*max(0.,-n.x)*max(0.,n.y);
 rgb+=vec3(.6,.235,.07)/(1.+.54*dot(P-vec3(-4.,.5,-.1),P-vec3(-4.,.5,-.1)));
-vec3 base=mix(rgb,color,glow);
+vec3 base=mix(rgb,material.rgb,material.a);
 float sky=smoothstep(2.15,2.5,P.x)*smoothstep(4.47,4.53,-P.z)*smoothstep(.1,1.1,P.y);
 base+=dawn*vec3(.15,.058,.015)*(.5+.5*n.y);
 base+=sky*dawn*vec3(.78,.32,.09)*clamp(1.-.17*P.y,0.,1.);
 gl_FragColor=vec4(base,1.);
 }`);
 g.linkProgram(program);if(!g.getProgramParameter(program,g.LINK_STATUS))throw Error(g.getProgramInfoLog(program));g.useProgram(program);g.enable(g.DEPTH_TEST);g.clearColor(.10,.09,.22,1);
-const U={};for(let key of ['camera','center','scale','rot','lens','offset','color','glow','dawn'])U[key]=g.getUniformLocation(program,key);
-const verts=[],meshes=[];
-function mesh(fn){
- let start=verts.length/6;fn();meshes.push([start,verts.length/6-start])
+ for(const key of ['camera','lens','offset','dawn'])U[key]=g.getUniformLocation(program,key);
+ g.enable(g.CULL_FACE);
+ g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array(verts),g.STATIC_DRAW);
+ for(const [i,key] of ['pos','norm'].entries()){
+  const id=g.getAttribLocation(program,key);
+  g.enableVertexAttribArray(id);g.vertexAttribPointer(id,3,g.FLOAT,false,24,12*i)
+ }
+ g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,g.createBuffer());
+ g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),g.STATIC_DRAW);
+ instancing=g.getExtension('ANGLE_instanced_arrays');
+ locations=attributes.map(name=>g.getAttribLocation(program,name));
+ if(instancing){
+  g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());
+  locations.forEach((id,i)=>{
+   g.enableVertexAttribArray(id);
+   g.vertexAttribPointer(id,i===3?4:3,g.FLOAT,false,stride*4,12*i);
+   instancing.vertexAttribDivisorANGLE(id,1)
+  })
+ }
+ resizeStage()
 }
-for(let n of [24,10])mesh(()=>{
- function point(i,j){let a=i*2*PI/n,b=j*2*PI/n-PI/2,p=[cos(a)*cos(b),sin(b),sin(a)*cos(b)];verts.push(...p,...p)}
- for(let i=0;i<n;i++)for(let j=0;j<n/2;j++){
- point(i,j);point(i+1,j);point(i,j+1);point(i,j+1);point(i+1,j);point(i+1,j+1)}
+resize();initGraphics();
+stage.addEventListener('webglcontextlost',e=>{
+ e.preventDefault();graphicsLost=true;
+ if(mode==='play')pause();
+ clearInput();
+ c.clearRect(0,0,w,h);rect(0,0,w,h,navy);
+ label('Restauration de la 3D…',w/2,h/2,min(24,w/14),cream)
 });
-mesh(()=>{for(let j=0;j<3;j++)for(let d of [-1,1])for(let [a,b] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]){
- let p=[0,0,0],n=[0,0,0];n[j]=p[j]=d;p[(j+1)%3]=a;p[(j+2)%3]=b;verts.push(...p,...n)
-}});
-g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array(verts),g.STATIC_DRAW);
-for(let [i,key] of ['pos','norm'].entries()){let id=g.getAttribLocation(program,key);g.enableVertexAttribArray(id);g.vertexAttribPointer(id,3,g.FLOAT,false,24,12*i)}
-const palette={};
+stage.addEventListener('webglcontextrestored',()=>{
+ initGraphics();graphicsLost=false;prev=null
+});
 function solid(x,y,z,a,b,d,col,rz=0,ry=0,rx=0,lit=0,shape=0){
- let rgb=palette[col]??= [col>>16,(col>>8)&255,col&255].map(n=>n/255);
- g.uniform3f(U.center,x,y,z);g.uniform3f(U.scale,a,b,d);g.uniform3f(U.rot,rx,ry,rz);g.uniform3f(U.color,...rgb);g.uniform1f(U.glow,lit);
- g.drawArrays(g.TRIANGLES,...meshes[shape||((a+b+d)<.52?1:0)])
+ const m=meshes[shape||((a+b+d)<.52?1:0)];
+ if(m.used===m.data.length){
+  const bigger=new Float32Array(m.used*2);bigger.set(m.data);m.data=bigger
+ }
+ const v=m.data,i=m.used;m.used+=stride;
+ v[i]=x;v[i+1]=y;v[i+2]=z;v[i+3]=a;v[i+4]=b;v[i+5]=d;v[i+6]=rx;v[i+7]=ry;v[i+8]=rz;
+ v[i+9]=(col>>16)/255;v[i+10]=((col>>8)&255)/255;v[i+11]=(col&255)/255;v[i+12]=lit
+}
+function flushScene(){
+ for(const m of meshes){
+  if(!m.used)continue;
+  const v=m.data;
+  if(instancing){
+   g.bufferData(g.ARRAY_BUFFER,v.subarray(0,m.used),g.STREAM_DRAW);
+   instancing.drawElementsInstancedANGLE(g.TRIANGLES,m.count,g.UNSIGNED_SHORT,m.offset,m.used/stride)
+  }else{
+   // WebGL 1 sans ANGLE_instanced_arrays.
+   for(let i=0;i<m.used;i+=stride){
+    for(let j=0;j<3;j++){
+     const k=i+3*j;g.vertexAttrib3f(locations[j],v[k],v[k+1],v[k+2])
+    }
+    g.vertexAttrib4f(locations[3],v[i+9],v[i+10],v[i+11],v[i+12]);
+    g.drawElements(g.TRIANGLES,m.count,g.UNSIGNED_SHORT,m.offset)
+   }
+  }
+  m.used=0
+ }
 }
 function box(x,y,z,a,b,d,col,r=0,lit=0){solid(x,y,z,a,b,d,col,r,0,0,lit,2)}
 function rod(x,y,z,X,Y,Z,r,col){
@@ -802,7 +890,7 @@ function collection(){
  btn(x+198*u,y,58*u,55*u,'>',()=>shown=(shown+1)%4)
  btn(x-127*u,y+128*u,192*u,53*u,'RETOUR',back);
  btn(x+103*u,y+128*u,240*u,54*u,ready?'ÉQUIPER':'VERROUILLÉ',()=>{
- if(ready){selected=shown;try{localStorage.setItem('mosquitoColor',selected)}catch{}back()}
+ if(best>=skins[shown][5]){selected=shown;try{localStorage.setItem('mosquitoColor',selected)}catch{}back()}
  },ready)
 }
 
@@ -1031,6 +1119,7 @@ function selectNight(){
 }
 
 function ambience(){
+ flushScene();
  function halo(x,y,r,col){
  let q=c.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,col);q.addColorStop(1,'rgba(0,0,0,0)');rect(x-r,y-r,r*2,r*2,q)
  }
@@ -1087,6 +1176,7 @@ function draw(){
  }
 }
 ui.onpointerdown=e=>{
+ if(graphicsLost)return;
  const x=e.clientX,y=e.clientY;
  for(const [a,b,W,H,f] of buttons){
   if(x<a||x>a+W||y<b||y>b+H)continue;
@@ -1115,7 +1205,7 @@ function controlKey(e){
  return /^[a-z]$/i.test(e.key)?'Key'+e.key.toUpperCase():e.code
 }
 window.onkeydown=e=>{
- if(e.metaKey||e.ctrlKey||e.altKey||document.hidden)return;
+ if(graphicsLost||e.metaKey||e.ctrlKey||e.altKey||document.hidden)return;
  const key=controlKey(e);
  if(mode==='play'&&(key.startsWith('Arrow')||key==='Space'))e.preventDefault?.();
  if(e.repeat)return;
@@ -1153,8 +1243,9 @@ function advanceFrame(dt){
  }else if(['menu','skins','setup'].includes(mode))t+=dt
 }
 function loop(now){
+ if(graphicsLost){requestAnimationFrame(loop);return}
  const dt=prev===null?0:clamp((now-prev)*.001,0,.35);prev=now;
- advanceFrame(dt);mixSound();draw();requestAnimationFrame(loop)
+ adaptResolution(dt);advanceFrame(dt);mixSound();draw();requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop)
 

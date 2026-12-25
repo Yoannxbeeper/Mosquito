@@ -267,6 +267,6 @@ function collection(){
  btn(x+198*u,y,58*u,55*u,'>',()=>shown=(shown+1)%4)
  btn(x-127*u,y+128*u,192*u,53*u,'RETOUR',back);
  btn(x+103*u,y+128*u,240*u,54*u,ready?'ÉQUIPER':'VERROUILLÉ',()=>{
- if(ready){selected=shown;try{localStorage.setItem('mosquitoColor',selected)}catch{}back()}
+ if(best>=skins[shown][5]){selected=shown;try{localStorage.setItem('mosquitoColor',selected)}catch{}back()}
  },ready)
 }

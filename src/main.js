@@ -1,4 +1,5 @@
 function ambience(){
+ flushScene();
  function halo(x,y,r,col){
  let q=c.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,col);q.addColorStop(1,'rgba(0,0,0,0)');rect(x-r,y-r,r*2,r*2,q)
  }
@@ -55,6 +56,7 @@ function draw(){
  }
 }
 ui.onpointerdown=e=>{
+ if(graphicsLost)return;
  const x=e.clientX,y=e.clientY;
  for(const [a,b,W,H,f] of buttons){
   if(x<a||x>a+W||y<b||y>b+H)continue;
@@ -83,7 +85,7 @@ function controlKey(e){
  return /^[a-z]$/i.test(e.key)?'Key'+e.key.toUpperCase():e.code
 }
 window.onkeydown=e=>{
- if(e.metaKey||e.ctrlKey||e.altKey||document.hidden)return;
+ if(graphicsLost||e.metaKey||e.ctrlKey||e.altKey||document.hidden)return;
  const key=controlKey(e);
  if(mode==='play'&&(key.startsWith('Arrow')||key==='Space'))e.preventDefault?.();
  if(e.repeat)return;
@@ -121,7 +123,8 @@ function advanceFrame(dt){
  }else if(['menu','skins','setup'].includes(mode))t+=dt
 }
 function loop(now){
+ if(graphicsLost){requestAnimationFrame(loop);return}
  const dt=prev===null?0:clamp((now-prev)*.001,0,.35);prev=now;
- advanceFrame(dt);mixSound();draw();requestAnimationFrame(loop)
+ adaptResolution(dt);advanceFrame(dt);mixSound();draw();requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop)
