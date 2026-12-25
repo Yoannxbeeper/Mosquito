@@ -28,6 +28,25 @@ async function click(page,index,touch=false){
  },index);
  if(touch)await page.touchscreen.tap(...pos);else await page.mouse.click(...pos)
 }
+function alignment(){
+ const miss=zones.map(()=>0);let cut=0,covered=0;
+ for(const phaseIndex of [0,2,4]){
+  begin();enterLevel(phaseIndex);
+  for(let dir of [-1,1])for(const height of [-1.46,2.01]){
+   px=dir*2.63;py=height;pz=2.62;fx=dir*-.55;fy=.49;
+   draw();
+   const side=phaseIndex===2?-1:1;
+   const anchors=[[-2.08*side,-1.07,1.25],[fx,fy+.85,.93],[fx+.92*side,fy-.32,.91],[fx-1.54*side,fy-.08,.34],[fx,fy-.172,1.49],[fx+.59*side,fy+.16,1.18]];
+   for(let i=0;i<6;i++){
+    const [x,y,k]=project(...point(i),1.58),[a,b]=project(...anchors[i]);
+    const r=k*radius(i);miss[i]=max(miss[i],hypot(x-a,y-b)/r);
+    if(x-r<0||x+r>w||y-r<0||y+r>h)cut++;
+    if(buttons.some(([l,t,W,H])=>x>=l&&x<=l+W&&y>=t&&y<=t+H))covered++
+   }
+  }
+ }
+ return {w,h,miss:miss.map(x=>Math.round(x*100)),cut,covered}
+}
 async function checkBrowser(browser){
  const p=await open(browser,960,540);
  const state=s=>p.waitForFunction(expected=>mode===expected, s);
@@ -72,6 +91,13 @@ async function checkBrowser(browser){
  await eq('[selected,sound,best,medals]',[1,false,45000,1]);await p.keyboard.press('m');
  const r=await get(fs.readFileSync(__dirname+'/regressions.js','utf8')+'\nregressions()');
  assert.deepEqual(r.failures,[]);console.log(r.count,'contrôles dans Chromium, audio, menus, sauvegardes et restauration WebGL OK');
+ for(const [width,height] of [[640,640],[390,844],[844,390]]){
+  await p.setViewportSize({width,height});await get('resize()');
+  const result=await p.evaluate(alignment);
+  assert.equal(result.cut+result.covered,0);
+  assert.ok(Math.max(...result.miss)<25,JSON.stringify(result))
+ }
+ console.log('Ancrage des six cibles et cadrage OK');
  await p.close();
  const mobile=await open(browser,390,844,true);
  await click(mobile,0,true);await click(mobile,5,true);await mobile.waitForFunction(()=>mode==='play'&&elapsed>0);

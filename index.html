@@ -651,9 +651,10 @@ const cast=[
 ];
 const variants=['Nightmare','Blitz','Endless'];
 const zones=[
- ['Bras',-1.83,-.94,100,.52,.37],['Front',0,.77,150,.62,.32],
- ['Joue',.86,-.39,250,.72,.31],['Oreille',-1.28,0,400,.78,.28],
- ['Nez',0,-.18,600,.94,.245],['Paupière',.56,.17,1000,1.08,.20]
+ // Nom, ancrage x/y, points, durée, rayon de jeu, profondeur sur le modèle.
+ ['Bras',-2.08,-1.07,100,.52,.37,1.25],['Front',0,.85,150,.62,.32,.93],
+ ['Joue',.95,-.36,250,.72,.31,.91],['Oreille',-1.54,-.08,400,.78,.28,.34],
+ ['Nez',0,-.172,600,.94,.245,1.49],['Paupière',.59,.16,1000,1.08,.20,1.18]
 ];
 const surprises=[
  ['PANNE','Repère les cibles dans le noir',8],
@@ -676,9 +677,16 @@ function readRecord(){
  medals|=savedInt('nightCrowns')&127
 }
 function stageSeconds(){return style===1?12:style===2?25:levels[phase].time}
+// Les cercles, le pointeur, les collisions et le moustique partagent le plan de vol.
+const flightZ=1.58;
+function cameraX(){return px*.18+max(0,flash)*.151*sin(t*85)}
+function cameraY(){return .1+py*.19}
+function cameraZ(){return 6.11+(pz-2.6)*.43-max(0,hitStop)*3.5}
 function point(i){
- const z=zones[i],s=(Math.floor(wave/2)%2?-1:1);
- return i===0?[s*z[1],z[2]+.04*sin(t*2)]:[z[1]*s+fx,z[2]+fy]
+ const z=zones[i],side=Math.floor(wave/2)%2?-1:1;
+ const x=side*z[1]+(i?fx:0),y=z[2]+(i?fy:0);
+ const depth=cameraZ(),k=(depth-flightZ)/(depth-z[6]);
+ return [mix(cameraX(),x,k),mix(cameraY(),y,k)]
 }
 function radius(i){return zones[i][5]*(1.09-phase*.04)}
 function visible(i){
@@ -817,7 +825,7 @@ function update(dt){
  if(dx||dy){pointer=null;tx+=dx*dt*4.65;ty+=dy*dt*4.65}
  if(pointer){
  let [u,v]=pointer;pointer=null;
- tx=CX+(u-w/2)*(CZ-1.58)/F;ty=CY-(v-h/2)*(CZ-1.58)/F;
+ tx=CX+(u-w/2)*(CZ-flightZ)/F;ty=CY-(v-h/2)*(CZ-flightZ)/F;
  }
  tx=limitX(tx);ty=limitY(ty);
  if(inv<.16){
@@ -991,7 +999,7 @@ function how(){
 function hud(){
  let side=w/h<1,u=side?min(w/465,h/720):min(h/590,w/916,1.64);
  let L=levels[phase],left=max(0,Math.ceil(stageSeconds()-levelTime)),clock=style===0?180+Math.floor(elapsed):style===1?Math.ceil(60-elapsed):Math.floor(elapsed);
- let [A,B]=project(px,py,1.58);
+ let [A,B]=project(px,py,flightZ);
  if(eventId===0){
  let dark=c.createRadialGradient(A,B,25*u,A,B,245*u);dark.addColorStop(0,'#02032015');dark.addColorStop(1,'#02031cdf');rect(0,0,w,h,dark)
  }
@@ -1005,15 +1013,15 @@ function hud(){
  }
  c.restore()
  }
- for(let i=trail.length-1;i>0;i--){let [x,y]=project(...trail[i],1.58);ring(x,y,max(1,(9-i)*u*.63),'#a0faff88',u*2)}
+ for(let i=trail.length-1;i>0;i--){let [x,y]=project(...trail[i],flightZ);ring(x,y,max(1,(9-i)*u*.63),'#a0faff88',u*2)}
  if(cloud){
- let [x,y,k]=project(cloud.x,cloud.y,1.58),r=k*cloud.r;
+ let [x,y,k]=project(cloud.x,cloud.y,flightZ),r=k*cloud.r;
  c.save();c.globalAlpha=min(1,cloud.left*3);let haze=c.createRadialGradient(x,y,0,x,y,r);haze.addColorStop(0,'#bafc41cb');haze.addColorStop(1,'#9ee42f45');rect(x-r,y-r,r*2,r*2,haze,r)
  ring(x,y,r,'#d8ff71',2*u);label('GAZ',x,y,19*u,cream,'center',5*u);c.restore()
  }
  const warning=strike&&strike.wait>0;
  if(warning){
- let a=strike,[x,y,k]=project(a.x,a.y,1.58),rr=k*a.r,frac=a.wait/a.duration;
+ let a=strike,[x,y,k]=project(a.x,a.y,flightZ),rr=k*a.r,frac=a.wait/a.duration;
  if(a.sweep){
  rect(0,y-rr,w,2*rr,'#ff124555')
  for(let i of [-1,1]){rect(0,y+i*rr,w,4*u,coral);rect(0,y+i*rr*frac,w,2*u,cream)}
@@ -1024,7 +1032,7 @@ function hud(){
  }
  for(let i=0;i<zones.length;i++){
  if(!visible(i))continue;
- let [X,Y,K]=project(...point(i),1.58),r=K*radius(i),hot=focus===i&&charge>0,col=i<2?mint:i<4?yellow:'#ff92cf';
+ let [X,Y,K]=project(...point(i),flightZ),r=K*radius(i),hot=focus===i&&charge>0,col=i<2?mint:i<4?yellow:'#ff92cf';
  if(hot){ring(X,Y,r+6*u,'#11203c',6*u);ring(X,Y,r+6*u,'#ffffff',5*u,charge)}
  ring(X,Y,r,navy,4*u);ring(X,Y,r,col,2.3*u)
  if(!hot)label(''+zones[i][3],X,Y,Math.min(17*u,r*.84),cream,'center',4*u,true)
@@ -1151,10 +1159,10 @@ function draw(){
  F=min(w*.79,h*1.21);CX=portrait?0:-1.15;CY=portrait?-1.23:.79;CZ=8.85;
  fy=.052*sin(t*2)
  }else{
- F=min(w*.768,h*.96);CX=px*(portrait?.17:.29);CY=.10+py*.22;CZ=6.11+(pz-2.6)*.43;
- if(flash>0)CX+=flash*.151*sin(t*85);if(hitStop>0)CZ-=hitStop*3.5
+ CX=cameraX();CY=cameraY();CZ=cameraZ();
+ F=min(w*.78,h*.96,(CZ-flightZ)*min(w/6,h/4.8));
  }
- g.uniform2f(U.offset,0,mode==='setup'&&portrait?.56:0);g.uniform1f(U.dawn,menu?0:clamp((elapsed-88)/92));g.uniform3f(U.camera,CX,CY,CZ);g.uniform2f(U.lens,2*F/w,2*F/h);
+ g.uniform2f(U.offset,0,mode==='setup'&&portrait?.56:0);g.uniform1f(U.dawn,menu?0:clamp((elapsed-88)/92));g.uniform2f(U.lens,2*F/w,2*F/h);
  if(mode==='fall')CZ-=.45*(.82-fall);
  g.uniform3f(U.camera,CX,CY,CZ);
  room();fan();face();
@@ -1170,7 +1178,7 @@ function draw(){
  }else{
  if(eventId===2)for(let i=0;i<4;i++)bug(sin(i*3.9+t*2.9)*1.99,cos(i*1.8+t*4)*1.11,1.62,.075,2+t,0)
  attack();
- let factor=(CZ-pz)/(CZ-1.58);
+ let factor=(CZ-pz)/(CZ-flightZ);
  bug(CX+(px-CX)*factor,CY+(py-CY)*factor+.016*sin(16*t),pz,(.132+.036*(pz-1.62))*factor*(portrait?1.29:1),PI-clamp(vx*.095,-.66,.66),mode==='fall'?fall*11:-vx*.052-wind*.36)
  ambience();if(mode==='play')hud();else if(mode==='fall')label('SPLAT !',w/2,h*.43,76*S,yellow,'center',11*S,true);else overlay()
  }

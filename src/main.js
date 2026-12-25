@@ -31,10 +31,10 @@ function draw(){
  F=min(w*.79,h*1.21);CX=portrait?0:-1.15;CY=portrait?-1.23:.79;CZ=8.85;
  fy=.052*sin(t*2)
  }else{
- F=min(w*.768,h*.96);CX=px*(portrait?.17:.29);CY=.10+py*.22;CZ=6.11+(pz-2.6)*.43;
- if(flash>0)CX+=flash*.151*sin(t*85);if(hitStop>0)CZ-=hitStop*3.5
+ CX=cameraX();CY=cameraY();CZ=cameraZ();
+ F=min(w*.78,h*.96,(CZ-flightZ)*min(w/6,h/4.8));
  }
- g.uniform2f(U.offset,0,mode==='setup'&&portrait?.56:0);g.uniform1f(U.dawn,menu?0:clamp((elapsed-88)/92));g.uniform3f(U.camera,CX,CY,CZ);g.uniform2f(U.lens,2*F/w,2*F/h);
+ g.uniform2f(U.offset,0,mode==='setup'&&portrait?.56:0);g.uniform1f(U.dawn,menu?0:clamp((elapsed-88)/92));g.uniform2f(U.lens,2*F/w,2*F/h);
  if(mode==='fall')CZ-=.45*(.82-fall);
  g.uniform3f(U.camera,CX,CY,CZ);
  room();fan();face();
@@ -50,7 +50,7 @@ function draw(){
  }else{
  if(eventId===2)for(let i=0;i<4;i++)bug(sin(i*3.9+t*2.9)*1.99,cos(i*1.8+t*4)*1.11,1.62,.075,2+t,0)
  attack();
- let factor=(CZ-pz)/(CZ-1.58);
+ let factor=(CZ-pz)/(CZ-flightZ);
  bug(CX+(px-CX)*factor,CY+(py-CY)*factor+.016*sin(16*t),pz,(.132+.036*(pz-1.62))*factor*(portrait?1.29:1),PI-clamp(vx*.095,-.66,.66),mode==='fall'?fall*11:-vx*.052-wind*.36)
  ambience();if(mode==='play')hud();else if(mode==='fall')label('SPLAT !',w/2,h*.43,76*S,yellow,'center',11*S,true);else overlay()
  }

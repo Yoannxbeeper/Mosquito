@@ -28,9 +28,10 @@ const cast=[
 ];
 const variants=['Nightmare','Blitz','Endless'];
 const zones=[
- ['Bras',-1.83,-.94,100,.52,.37],['Front',0,.77,150,.62,.32],
- ['Joue',.86,-.39,250,.72,.31],['Oreille',-1.28,0,400,.78,.28],
- ['Nez',0,-.18,600,.94,.245],['Paupière',.56,.17,1000,1.08,.20]
+ // Nom, ancrage x/y, points, durée, rayon de jeu, profondeur sur le modèle.
+ ['Bras',-2.08,-1.07,100,.52,.37,1.25],['Front',0,.85,150,.62,.32,.93],
+ ['Joue',.95,-.36,250,.72,.31,.91],['Oreille',-1.54,-.08,400,.78,.28,.34],
+ ['Nez',0,-.172,600,.94,.245,1.49],['Paupière',.59,.16,1000,1.08,.20,1.18]
 ];
 const surprises=[
  ['PANNE','Repère les cibles dans le noir',8],
@@ -53,9 +54,16 @@ function readRecord(){
  medals|=savedInt('nightCrowns')&127
 }
 function stageSeconds(){return style===1?12:style===2?25:levels[phase].time}
+// Les cercles, le pointeur, les collisions et le moustique partagent le plan de vol.
+const flightZ=1.58;
+function cameraX(){return px*.18+max(0,flash)*.151*sin(t*85)}
+function cameraY(){return .1+py*.19}
+function cameraZ(){return 6.11+(pz-2.6)*.43-max(0,hitStop)*3.5}
 function point(i){
- const z=zones[i],s=(Math.floor(wave/2)%2?-1:1);
- return i===0?[s*z[1],z[2]+.04*sin(t*2)]:[z[1]*s+fx,z[2]+fy]
+ const z=zones[i],side=Math.floor(wave/2)%2?-1:1;
+ const x=side*z[1]+(i?fx:0),y=z[2]+(i?fy:0);
+ const depth=cameraZ(),k=(depth-flightZ)/(depth-z[6]);
+ return [mix(cameraX(),x,k),mix(cameraY(),y,k)]
 }
 function radius(i){return zones[i][5]*(1.09-phase*.04)}
 function visible(i){
@@ -194,7 +202,7 @@ function update(dt){
  if(dx||dy){pointer=null;tx+=dx*dt*4.65;ty+=dy*dt*4.65}
  if(pointer){
  let [u,v]=pointer;pointer=null;
- tx=CX+(u-w/2)*(CZ-1.58)/F;ty=CY-(v-h/2)*(CZ-1.58)/F;
+ tx=CX+(u-w/2)*(CZ-flightZ)/F;ty=CY-(v-h/2)*(CZ-flightZ)/F;
  }
  tx=limitX(tx);ty=limitY(ty);
  if(inv<.16){

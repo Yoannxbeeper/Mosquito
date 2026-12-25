@@ -95,7 +95,7 @@ function how(){
 function hud(){
  let side=w/h<1,u=side?min(w/465,h/720):min(h/590,w/916,1.64);
  let L=levels[phase],left=max(0,Math.ceil(stageSeconds()-levelTime)),clock=style===0?180+Math.floor(elapsed):style===1?Math.ceil(60-elapsed):Math.floor(elapsed);
- let [A,B]=project(px,py,1.58);
+ let [A,B]=project(px,py,flightZ);
  if(eventId===0){
  let dark=c.createRadialGradient(A,B,25*u,A,B,245*u);dark.addColorStop(0,'#02032015');dark.addColorStop(1,'#02031cdf');rect(0,0,w,h,dark)
  }
@@ -109,15 +109,15 @@ function hud(){
  }
  c.restore()
  }
- for(let i=trail.length-1;i>0;i--){let [x,y]=project(...trail[i],1.58);ring(x,y,max(1,(9-i)*u*.63),'#a0faff88',u*2)}
+ for(let i=trail.length-1;i>0;i--){let [x,y]=project(...trail[i],flightZ);ring(x,y,max(1,(9-i)*u*.63),'#a0faff88',u*2)}
  if(cloud){
- let [x,y,k]=project(cloud.x,cloud.y,1.58),r=k*cloud.r;
+ let [x,y,k]=project(cloud.x,cloud.y,flightZ),r=k*cloud.r;
  c.save();c.globalAlpha=min(1,cloud.left*3);let haze=c.createRadialGradient(x,y,0,x,y,r);haze.addColorStop(0,'#bafc41cb');haze.addColorStop(1,'#9ee42f45');rect(x-r,y-r,r*2,r*2,haze,r)
  ring(x,y,r,'#d8ff71',2*u);label('GAZ',x,y,19*u,cream,'center',5*u);c.restore()
  }
  const warning=strike&&strike.wait>0;
  if(warning){
- let a=strike,[x,y,k]=project(a.x,a.y,1.58),rr=k*a.r,frac=a.wait/a.duration;
+ let a=strike,[x,y,k]=project(a.x,a.y,flightZ),rr=k*a.r,frac=a.wait/a.duration;
  if(a.sweep){
  rect(0,y-rr,w,2*rr,'#ff124555')
  for(let i of [-1,1]){rect(0,y+i*rr,w,4*u,coral);rect(0,y+i*rr*frac,w,2*u,cream)}
@@ -128,7 +128,7 @@ function hud(){
  }
  for(let i=0;i<zones.length;i++){
  if(!visible(i))continue;
- let [X,Y,K]=project(...point(i),1.58),r=K*radius(i),hot=focus===i&&charge>0,col=i<2?mint:i<4?yellow:'#ff92cf';
+ let [X,Y,K]=project(...point(i),flightZ),r=K*radius(i),hot=focus===i&&charge>0,col=i<2?mint:i<4?yellow:'#ff92cf';
  if(hot){ring(X,Y,r+6*u,'#11203c',6*u);ring(X,Y,r+6*u,'#ffffff',5*u,charge)}
  ring(X,Y,r,navy,4*u);ring(X,Y,r,col,2.3*u)
  if(!hot)label(''+zones[i][3],X,Y,Math.min(17*u,r*.84),cream,'center',4*u,true)
