@@ -1,4 +1,4 @@
-<!doctype html><html lang="fr"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>Mosquito Simulator • 3 AM — Nuits de folie</title>
+<!doctype html><html lang="fr"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>Mosquito Simulator • 3 AM — V3.1 Stable</title>
 <style>*{margin:0;touch-action:none;user-select:none;-webkit-user-select:none}body{background:#100d2c;color:white;font:18px sans-serif;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%}#ui{cursor:pointer}/*Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

@@ -1,4 +1,4 @@
-<!doctype html><html lang="fr"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>Mosquito Simulator • 3 AM — Nuits de folie</title>
+<!doctype html><html lang="fr"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>Mosquito Simulator • 3 AM — V3.1 Stable</title>
 <style>*{margin:0;touch-action:none;user-select:none;-webkit-user-select:none}body{background:#100d2c;color:white;font:18px sans-serif;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%}#ui{cursor:pointer}/*Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
@@ -271,7 +271,7 @@ shader(g.FRAGMENT_SHADER,`
 precision mediump float;
 varying vec3 N,P;
 uniform vec3 camera;
-uniform float dawn;
+uniform float dawn,lamp;
 varying mediump vec4 material;
 void main(){
 vec3 n=normalize(N),v=normalize(camera-P);
@@ -285,15 +285,19 @@ rgb*=vec3(.88,.91,1.);
 rgb+=vec3(.06,.10,.21)*max(0.,n.y)*max(0.,n.x);
 rgb*=1.-.29*smoothstep(1.6,3.,-P.y);
 rgb+=vec3(.13,.05,.02)*max(0.,-n.x)*max(0.,n.y);
-rgb+=vec3(.6,.235,.07)/(1.+.54*dot(P-vec3(-4.,.5,-.1),P-vec3(-4.,.5,-.1)));
+rgb+=lamp*vec3(.6,.235,.07)/(1.+.54*dot(P-vec3(-4.,.5,-.1),P-vec3(-4.,.5,-.1)));
 vec3 base=mix(rgb,material.rgb,material.a);
+// Lumière froide des contours et ombre sous les objets près du lit.
+base+=vec3(.075,.16,.27)*rim*max(0.,n.y)*(1.-material.a);
+float bed=smoothstep(-1.8,-.6,P.y);
+base*=mix(.87,1.,bed);
 float sky=smoothstep(2.15,2.5,P.x)*smoothstep(4.47,4.53,-P.z)*smoothstep(.1,1.1,P.y);
 base+=dawn*vec3(.15,.058,.015)*(.5+.5*n.y);
 base+=sky*dawn*vec3(.78,.32,.09)*clamp(1.-.17*P.y,0.,1.);
 gl_FragColor=vec4(base,1.);
 }`);
 g.linkProgram(program);if(!g.getProgramParameter(program,g.LINK_STATUS))throw Error(g.getProgramInfoLog(program));g.useProgram(program);g.enable(g.DEPTH_TEST);g.clearColor(.10,.09,.22,1);
- for(const key of ['camera','lens','offset','dawn'])U[key]=g.getUniformLocation(program,key);
+ for(const key of ['camera','lens','offset','dawn','lamp'])U[key]=g.getUniformLocation(program,key);
  g.enable(g.CULL_FACE);
  g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array(verts),g.STATIC_DRAW);
  for(const [i,key] of ['pos','norm'].entries()){
@@ -326,7 +330,7 @@ stage.addEventListener('webglcontextrestored',()=>{
  initGraphics();graphicsLost=false;prev=null
 });
 function solid(x,y,z,a,b,d,col,rz=0,ry=0,rx=0,lit=0,shape=0){
- const m=meshes[shape||((a+b+d)<.52?1:0)];
+ const m=meshes[shape===3?0:shape||((a+b+d)<.52?1:0)];
  if(m.used===m.data.length){
   const bigger=new Float32Array(m.used*2);bigger.set(m.data);m.data=bigger
  }
@@ -390,7 +394,7 @@ function room(){
  for(let j=0;j<2;j++){box(s*4.42,-1.4-j*.7,0,.97,.3,.05,0x8a4954);solid(s*4.42,-1.4-j*.7,.09,.105,.1,.1,0xffc356)}
  }
  if(!broken){solid(-4.4,-.72,-.65,.4,.2,.4,0xe07041);box(-4.4,-.2,-.65,.07,.56,.07,0xfeac45)
- for(let i=0;i<19;i++)solid(-4.4,.08+i*.044,-.65,.83-i*.018,.11,.69-i*.014,0xffb752+i*0x202,0,0,0,.95)
+ for(let i=0;i<13;i++)solid(-4.4,.08+i*.066,-.65,.83-i*.027,.13,.69-i*.021,0xffac42+i*0x402,0,0,0,.93)
  }else solid(-4.4,-.64,-.57,.59,.35,.44,0xd28054,.38)
  box(-4.4,2.9,-4.45,1.06,1.26,.1,wood,-.09);box(-4.4,2.9,-4.32,.94,1.14,.04,0x9e6c85,-.09)
  solid(-4.4,3.13,-4.22,.56,.56,.06,0xffaa63);solid(-4.39,2.87,-4.11,.86,.08,.1,white,.45)
@@ -499,16 +503,30 @@ function bug(x,y,z,size,yaw,bank){
  function pt(a,b,d){
  let X=a*cos(yaw)+d*sin(yaw),Z=d*cos(yaw)-a*sin(yaw);
  return [x+(X*cos(bank)-b*sin(bank))*size,y+(X*sin(bank)+b*cos(bank))*size,z+Z*size]}
- function orb(a,b,d,A,B,D,col,r=0,p=0){solid(...pt(a,b,d),A*size,B*size,D*size,col,bank+r,yaw,p)}
- function stick(a,b,d,A,B,D,r,col){rod(...pt(a,b,d),...pt(A,B,D),size*r,col)}
- for(let s of [-1,1]){
- let f=.72+.49*sin(t*(mode==='play'?88:15));
- for(let j=0;j<2;j++){
- let end=[s*(1.3+.44*cos(f)-j*.31),1.68*sin(f)+.31-j*.38,-.92-j*.4];
- let mid=end.map(v=>v*.54);
- solid(...pt(...mid),size*.97,size*.294,size*.091,j?0x73c6eb:wings,bank+s*(f-j*.22),yaw+s*.5)
- stick(0,.11,-.18,...end,.018,0xedffff)
+ function orb(a,b,d,A,B,D,col,r=0,p=0,lit=0){
+  const close=mode==='menu'||mode==='skins'||mode==='help';
+  solid(...pt(a,b,d),A*size,B*size,D*size,col,bank+r,yaw,p,lit,close&&A>.1?3:0)
  }
+ function stick(a,b,d,A,B,D,r,col){rod(...pt(a,b,d),...pt(A,B,D),size*r,col)}
+ // Les membranes suivent exactement l'axe entre le thorax et le bout de l'aile.
+ function wing(s,j,flap){
+  const root=pt(s*.16,.18,-.12-j*.16);
+  const tip=pt(s*(1.5+.38*cos(flap)-j*.27),.61+1.16*sin(flap)-j*.59,-1.04-j*.28);
+  const [dx,dy,dz]=tip.map((v,i)=>v-root[i]),length=hypot(dx,dy,dz);
+  const angle=atan2(dy,dx),pitch=-Math.asin(clamp(dz/length,-1,1));
+  const center=root.map((v,i)=>mix(v,tip[i],.51));
+  const width=size*(j?.184:.249);
+  solid(...center,length*.51,width,.073*size,j?0x69b7ec:wings,angle,pitch,0,.38);
+  if(mode==='menu'||mode==='skins'||mode==='help'){
+   const vein=center.map((v,i)=>v+(i===2?.068*size:0));
+   rod(...root,...vein,size*.016,0xf4ffff);
+   rod(...vein,...tip,size*.011,0xe4ffff);
+   solid(vein[0]-sin(angle)*width*.54,vein[1]+cos(angle)*width*.54,vein[2],length*.29,size*.023,size*.014,0xfaffff,angle,pitch,0,.8)
+  }
+ }
+ const flap=.69+.52*sin(t*(mode==='play'?88:15));
+ for(let s of [-1,1]){
+  wing(s,1,flap);wing(s,0,flap);
  for(let j=0;j<3;j++){
  let d=.42-j*.47,A=s*(.72+j*.11),B=-.33+sin(t*7+j)*.11;
  stick(s*.21,-.1,d,A,B,d,.048,dark);stick(A,B,d,A*.83,B-.59,d-.32,.039,dark)
@@ -521,10 +539,10 @@ function bug(x,y,z,size,yaw,bank){
  stick(s*.22,.56,.65,s*.45,1.08,.8,.038,dark)
  orb(s*.45,1.08,.8,.075,.075,.074,gold)
  orb(s*.392,.22,.844,.397,.429,.349,dark)
- orb(s*.4,.219,.87,.361,.39,.353,eyes)
- orb(s*.398,.23,1.137,.214,.259,.139,ink)
- orb(s*.4-.048,.341,1.247,.078,.097,.06,white)
- orb(s*.4+.044,.171,1.27,.036,.036,.021,white)
+ orb(s*.4,.219,.902,.361,.39,.351,eyes,0,0,.32)
+ orb(s*.398,.23,1.165,.235,.271,.157,0x160f30)
+ orb(s*.4-.065,.338,1.30,.072,.084,.04,0xffffff,0,0,.96)
+ orb(s*.4+.073,.168,1.32,.031,.031,.022,0xd5fcff,0,0,.95)
  stick(s*.07,.533,1.124,s*.641,.72,.95,.071,dark)
  }
  stick(0,-.06,.99,0,-.45,2.37,.045,0xd9ebff)
@@ -536,7 +554,7 @@ function fan(){
  box(x,-.45,z,.059,.48,.06,0x87bce7)
  solid(x,-.831,z,.48,.098,.34,blue)
  solid(x,y,z,.933,.933,.16,0x202047)
- for(let j=0;j<5;j++){let a=(mode==="play"?rotor:t)+j*PI*.4;solid(x+.463*cos(a),y+.463*sin(a),z+.18,.383,.153,.054,0xa4daec,a+.21)}
+ for(let j=0;j<5;j++){let a=(['menu','skins','setup','help'].includes(mode)?t:rotor)+j*PI*.4;solid(x+.463*cos(a),y+.463*sin(a),z+.18,.383,.153,.054,0xa4daec,a+.21)}
  solid(x,y,z+.21,.18,.18,.13,0xeb7962)
 }
 function attack(){
@@ -978,6 +996,7 @@ function home(){
  btn(x-110*sc,y+251*sc,226*sc,52*sc,'COMMENT JOUER',()=>{mode='help'})
  btn(x+120*sc,y+251*sc,191*sc,52*sc,'MOUSTIQUES',()=>{shown=selected;mode='skins'})
  label('Record   '+best.toLocaleString('fr-FR')+' pts',x,y+318*sc,20*sc,mint)
+ label('V3.1',w-14,h-13,12,lilac,'right',3,true);
  smallSound(max(.84,sc))
 }
 function how(){
@@ -1150,6 +1169,12 @@ function ambience(){
  c.globalAlpha=sin(d*PI);label('Z',x,y,k*(.15+.165*d),'#d7f8ff','center',4*S,true);c.globalAlpha=1
  }
 }
+// Recentrer le modèle dans sa propre projection évite la déformation aux bords.
+function showcase(x,y,size,yaw,bank){
+ flushScene();
+ g.uniform2f(U.offset,2*x/w,2*y/h);
+ bug(CX,CY,CZ-3.53,size*3.53/F,yaw,bank)
+}
 function draw(){
  buttons=[];let menu=mode==='menu'||mode==='help'||mode==='skins'||mode==='setup',portrait=w/h<1;
  c.clearRect(0,0,w,h);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT)
@@ -1162,18 +1187,19 @@ function draw(){
  CX=cameraX();CY=cameraY();CZ=cameraZ();
  F=min(w*.78,h*.96,(CZ-flightZ)*min(w/6,h/4.8));
  }
+ g.uniform1f(U.lamp,broken?0:1);
  g.uniform2f(U.offset,0,mode==='setup'&&portrait?.56:0);g.uniform1f(U.dawn,menu?0:clamp((elapsed-88)/92));g.uniform2f(U.lens,2*F/w,2*F/h);
  if(mode==='fall')CZ-=.45*(.82-fall);
  g.uniform3f(U.camera,CX,CY,CZ);
  room();fan();face();
  if(mode==='setup'){ambience();selectNight();return}
  if(menu){
- let d=3.53,scale=min(h*.164,w*.128)*d/F;
+ let scale=min(h*.154,w*.128);
  if(mode==='skins'){
- bug(CX,CY+h*.13*d/F,CZ-d,min(h*.162,w*.173)*d/F,-.79+.5*sin(1.75*t),.15)
+ showcase(0,h*.13,min(h*.146,w*.168),-.79+.5*sin(1.75*t),.12)
  ambience();collection();return
  }
- bug(CX+(portrait?0:w*.255)*d/F,CY+((portrait?.245:.136)*h+sin(t*2)*h*.016)*d/F,CZ-d,scale,(portrait?-.4:-.79)+.10*sin(.87*t),.16+sin(t*2)*.057)
+ showcase(portrait?0:w*.247,h*((portrait?.251:.136)+sin(t*2)*.012),scale,(portrait?-.5:-.65)+.10*sin(.87*t),.11+sin(t*2)*.051)
  ambience();if(mode==='help')how();else home()
  }else{
  if(eventId===2)for(let i=0;i<4;i++)bug(sin(i*3.9+t*2.9)*1.99,cos(i*1.8+t*4)*1.11,1.62,.075,2+t,0)

@@ -33,6 +33,19 @@ function regressions(){
  check(life===4,'invasion sans balayage sur le joueur');
  reset();danger();strike.wait=.2;strike.inside=false;strike.exit=.05;step(22);
  check(life===3&&!perfect,'retour dans le danger');
+ for(const [wait,gain] of [[.1,500],[.101,250],[.2,250],[.201,200]]){
+  reset();px=tx=py=ty=0;danger();strike.wait=wait;dash();step(25);
+  check(life===4&&score===gain,'limite esquive '+wait)
+ }
+ reset();advanceFrame(.2);check(abs(elapsed-.2)<1e-6,'image de 200 ms');
+ reset();enterLevel(2);levelTime=3;step(1);check(windSoon>0&&!wind,'avertissement de rafale');
+ px=tx=0;py=ty=-1.35;step(145);const pushed=abs(px);
+ reset();enterLevel(2);levelTime=3.01;px=tx=0;py=ty=-1.35;brace();step(145);
+ check(pushed>.45&&abs(px)<.09,'frein et vent');
+ reset();enterLevel(2);levelTime=4;step(1);enterLevel(3);
+ check(!wind&&!windSoon&&!strike&&!cloud&&!charge,'nettoyage en début de palier');
+ reset();enterLevel(4);levelTime=41.99;hits=8;step(1);
+ check(mode==='lost'&&life===4,'quota final manqué malgré les vies');
  reset();levelTime=29.998;hits=5;step(1);
  check(Math.abs(levelTime-.008)<1e-6,'temps conservé au palier suivant');
  reset(0,1);enterLevel(1);bag=[1];levelTime=4;weather(0);
@@ -61,7 +74,7 @@ function regressions(){
   reset();localStorage.setItem('mosquitoNightRecord','999999');localStorage.setItem(keyForRecord(),'888888');localStorage.setItem('nightCrowns','63');score=100;finish(false);
   check(best===999999&&record===888888&&medals===63,'records de plusieurs onglets');
   localStorage.setItem(keyForRecord(),'Infinity');readRecord();check(Number.isFinite(record),'record invalide ignoré');
-  localStorage.clear()
+
  }
  back();
  return {count,failures}

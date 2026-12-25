@@ -22,6 +22,12 @@ function ambience(){
  c.globalAlpha=sin(d*PI);label('Z',x,y,k*(.15+.165*d),'#d7f8ff','center',4*S,true);c.globalAlpha=1
  }
 }
+// Recentrer le modèle dans sa propre projection évite la déformation aux bords.
+function showcase(x,y,size,yaw,bank){
+ flushScene();
+ g.uniform2f(U.offset,2*x/w,2*y/h);
+ bug(CX,CY,CZ-3.53,size*3.53/F,yaw,bank)
+}
 function draw(){
  buttons=[];let menu=mode==='menu'||mode==='help'||mode==='skins'||mode==='setup',portrait=w/h<1;
  c.clearRect(0,0,w,h);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT)
@@ -34,18 +40,19 @@ function draw(){
  CX=cameraX();CY=cameraY();CZ=cameraZ();
  F=min(w*.78,h*.96,(CZ-flightZ)*min(w/6,h/4.8));
  }
+ g.uniform1f(U.lamp,broken?0:1);
  g.uniform2f(U.offset,0,mode==='setup'&&portrait?.56:0);g.uniform1f(U.dawn,menu?0:clamp((elapsed-88)/92));g.uniform2f(U.lens,2*F/w,2*F/h);
  if(mode==='fall')CZ-=.45*(.82-fall);
  g.uniform3f(U.camera,CX,CY,CZ);
  room();fan();face();
  if(mode==='setup'){ambience();selectNight();return}
  if(menu){
- let d=3.53,scale=min(h*.164,w*.128)*d/F;
+ let scale=min(h*.154,w*.128);
  if(mode==='skins'){
- bug(CX,CY+h*.13*d/F,CZ-d,min(h*.162,w*.173)*d/F,-.79+.5*sin(1.75*t),.15)
+ showcase(0,h*.13,min(h*.146,w*.168),-.79+.5*sin(1.75*t),.12)
  ambience();collection();return
  }
- bug(CX+(portrait?0:w*.255)*d/F,CY+((portrait?.245:.136)*h+sin(t*2)*h*.016)*d/F,CZ-d,scale,(portrait?-.4:-.79)+.10*sin(.87*t),.16+sin(t*2)*.057)
+ showcase(portrait?0:w*.247,h*((portrait?.251:.136)+sin(t*2)*.012),scale,(portrait?-.5:-.65)+.10*sin(.87*t),.11+sin(t*2)*.051)
  ambience();if(mode==='help')how();else home()
  }else{
  if(eventId===2)for(let i=0;i<4;i++)bug(sin(i*3.9+t*2.9)*1.99,cos(i*1.8+t*4)*1.11,1.62,.075,2+t,0)

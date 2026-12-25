@@ -154,7 +154,7 @@ async function playRun({live,seed}){
  try{
   if(!live)draw();
   while((mode==='play'||mode==='fall')&&frames++<15000){
-   if(mode==='play')steer();
+   if(mode==='play'&&(style!==2||wave<7))steer();
    if(live)await new Promise(requestAnimationFrame);
    else advanceFrame(1/30)
   }
@@ -163,7 +163,7 @@ async function playRun({live,seed}){
  }finally{Math.random=original}
 }
 async function runs(browser,live){
- const profiles=live?[[1,0,844,390],[1,5,390,844]]:[[0,0,960,540],[1,1,390,844],[0,2,640,640],[1,3,960,540],[0,4,390,844],[1,5,960,540],[0,6,960,540]];
+ const profiles=live?[[1,0,844,390],[1,5,390,844]]:[[0,0,960,540],[1,1,390,844],[0,2,640,640],[1,3,960,540],[0,4,390,844],[1,5,960,540],[0,6,960,540],[2,0,640,480]];
  for(const [style,human,width,height] of profiles){
   const p=await open(browser,width,height);
   await click(p,0);await click(p,style);
@@ -171,9 +171,13 @@ async function runs(browser,live){
   await click(p,5);await p.waitForFunction(()=>mode==='play'&&elapsed>0);
   const result=await p.evaluate(playRun,{live,seed:403+human});
   console.log(live?'Temps réel':'Accéléré',JSON.stringify(result));
-  assert.equal(result.error,0);assert.equal(result.style,style);assert.equal(result.human,human);
+  assert.equal(result.error,0);assert.equal(result.style,style);if(style!==2)assert.equal(result.human,human);
+  else assert.ok(result.phases.length>=7&&result.mode==='lost','Endless sur sept vagues puis défaite');
   assert.ok(['lost','win'].includes(result.mode)&&result.bites>0);
-  if(result.mode==='win')assert.equal(result.elapsed,style?60:180);
+  if(style!==2){
+   assert.equal(result.mode,'win');assert.equal(result.elapsed,style?60:180);
+   assert.equal(result.phases.length,5)
+  }
   await p.close()
  }
 }

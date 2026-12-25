@@ -74,6 +74,7 @@ function home(){
  btn(x-110*sc,y+251*sc,226*sc,52*sc,'COMMENT JOUER',()=>{mode='help'})
  btn(x+120*sc,y+251*sc,191*sc,52*sc,'MOUSTIQUES',()=>{shown=selected;mode='skins'})
  label('Record   '+best.toLocaleString('fr-FR')+' pts',x,y+318*sc,20*sc,mint)
+ label('V3.1',w-14,h-13,12,lilac,'right',3,true);
  smallSound(max(.84,sc))
 }
 function how(){
